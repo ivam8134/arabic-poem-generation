@@ -46,9 +46,45 @@ def build_prompt(theme, meter, n, poet=None, era=None):
     return "\n".join(parts)
 
 
-def build_messages(user_prompt):
+def build_messages(user_prompt, system_prompt=SYSTEM_PROMPT):
     """Wrap a user instruction in the chat format expected by Llama 3 Instruct."""
     return [
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": system_prompt},
         {"role": "user", "content": user_prompt},
     ]
+
+
+# ---------------------------------------------------------------------------
+# Story mode (short Arabic stories): the second text type allowed by the brief
+# ---------------------------------------------------------------------------
+STORY_SYSTEM_PROMPT = """
+أنت كاتب متخصص في القصة العربية القصيرة.
+اكتب بلغة عربية فصحى سليمة وواضحة.
+احترم الموضوع والأسلوب والطول المطلوب.
+لا تضف شروحات أو تعليقات خارج نص القصة.
+""".strip()
+
+STORY_STYLES = ["كلاسيكي", "حديث"]                 # classical / modern prose
+STORY_LENGTHS = {"قصيرة": 150, "متوسطة": 300, "طويلة": 500}   # target words
+
+
+def build_story_prompt(theme, style, words):
+    """Build the user instruction for one short story.
+
+    Args:
+        theme: requested theme (Arabic label, same list as the poems).
+        style: "كلاسيكي" (classical prose) or "حديث" (modern prose).
+        words: target length in words (150, 300 or 500).
+
+    Returns:
+        The instruction text, one requirement per line.
+    """
+    return "\n".join([
+        "اكتب قصة قصيرة باللغة العربية الفصحى.",
+        f"الموضوع: {theme}.",
+        f"الأسلوب: {style}.",
+        f"الطول: حوالي {words} كلمة.",
+        "ابدأ بعنوان قصير في السطر الأول، ثم اكتب القصة في فقرات.",
+        "اكتب القصة فقط دون أي شرح إضافي.",
+    ])
+

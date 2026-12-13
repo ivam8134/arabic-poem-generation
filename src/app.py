@@ -1,8 +1,12 @@
 """Gradio interface for the Arabic poem generator (مولّد الشعر العربي).
 
-The user picks a theme, a meter and a number of verses. The fine-tuned model
-(Llama 3 8B + LoRA) writes the poem and, if asked, the base model writes one
-for the same prompt so both can be compared side by side.
+Poem tab: the user picks a theme, a meter and a number of verses. The
+fine-tuned model (Llama 3 8B + LoRA) writes the poem and, if asked, the base
+model writes one for the same prompt so both can be compared side by side.
+
+Story tab: the user picks a theme, a style (classical / modern) and a length;
+the base model writes a short Arabic story (the LoRA adapter was trained on
+poems only, so it is switched off for stories).
 
 Two ways to run it:
 
@@ -24,15 +28,17 @@ import time
 import gradio as gr
 
 import config
-from prompts import APP_METERS, THEMES, VERSE_COUNTS, build_prompt
+from prompts import APP_METERS, STORY_LENGTHS, STORY_STYLES, THEMES, VERSE_COUNTS, build_prompt, build_story_prompt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SAMPLES = os.path.join(HERE, "..", "demo", "sample_outputs.json")
+STORY_SAMPLES = os.path.join(HERE, "..", "demo", "sample_stories.json")
 
 MODEL, TOKENIZER = None, None
 HAS_ADAPTER = False
 DEMO = False
 DEMO_CASES = []
+DEMO_STORIES = []
 
 CSS = """
 @import url('https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Reem+Kufi:wght@500;700&display=swap');
@@ -56,6 +62,12 @@ CSS = """
         padding: 3px 0; border-bottom: 1px dashed #efeadf; }
 .placeholder { color: #9aa5a2; text-align: center; padding-top: 120px; font-family: 'Amiri', serif; font-size: 1.3em; }
 #note { color: #6b7a76; font-size: .88em; text-align: center; }
+.story-card { background: white; border-radius: 16px; padding: 22px 30px; min-height: 360px;
+              box-shadow: 0 2px 10px rgba(14,59,52,.08); direction: rtl; }
+.story-card h2 { font-family: 'Reem Kufi', 'Amiri', serif; color: #0e3b34; margin: 0 0 6px; }
+.story-card .meta { color: #6b7a76; font-size: .9em; margin-bottom: 14px; }
+.story-card .ok { color: #1f7a54; font-weight: 700; } .story-card .bad { color: #b0412e; font-weight: 700; }
+.story-card p { font-family: 'Amiri', serif; font-size: 1.22em; line-height: 2; text-align: justify; margin: 0 0 12px; }
 """
 
 
@@ -84,6 +96,22 @@ def render(poem, title, requested):
     return f"<div class='poem-card'><h3>{title}</h3>{meta}{''.join(rows)}</div>"
 
 
+def render_story(story, words):
+    """Turn a story into an HTML card: title, word-count check and paragraphs."""
+    from stories import split_title, story_stats
+    if not story:
+        return ("<div class='story-card'><div class='placeholder'>اختر الموضوع والأسلوب والطول ثم اضغط "
+                "«اكتب القصة»</div></div>")
+    title, body = split_title(story)
+    st = story_stats(story, words)
+    status, mark = ("ok", "✓") if st["length_ok"] else ("bad", "✗")
+    meta = (f"<div class='meta'>عدد الكلمات: <span class='{status}'>{st['word_count']} {mark}</span>"
+            f" — المطلوب: حوالي {words} كلمة</div>")
+    paras = "".join(f"<p>{html.escape(p)}</p>" for p in body.split("\n") if p.strip())
+    head = f"<h2>{html.escape(title)}</h2>" if title else ""
+    return f"<div class='story-card'>{head}{meta}{paras}</div>"
+
+
 def load_models():
     """Load the 4-bit base model once and attach the LoRA adapter if it exists."""
     global MODEL, TOKENIZER, HAS_ADAPTER
@@ -99,8 +127,12 @@ def load_models():
 def load_demo():
     """Load the recorded outputs used in --demo mode."""
     global DEMO_CASES
+    global DEMO_STORIES
     with open(SAMPLES, encoding="utf-8") as f:
         DEMO_CASES = json.load(f)["cases"]
+    if os.path.exists(STORY_SAMPLES):
+        with open(STORY_SAMPLES, encoding="utf-8") as f:
+            DEMO_STORIES = json.load(f)["stories"]
 
 
 def demo_lookup(theme, meter, verses):
@@ -136,29 +168,65 @@ def generate(theme, meter, verses, temperature, compare):
             prompt)
 
 
+def generate_story_cb(theme, style, length, temperature):
+    """Gradio callback for the story tab: return (story card, prompt text)."""
+    words = STORY_LENGTHS[length]
+    prompt = build_story_prompt(theme, style, words)
+    if DEMO:
+        if not DEMO_STORIES:
+            return ("<div class='story-card'><div class='placeholder'>لا توجد قصص مسجّلة في وضع العرض؛ "
+                    "شغّل التطبيق على GPU لتوليد قصة</div></div>", prompt)
+        def score(c):
+            """Rank a stored story: same theme first, then same style, then same length."""
+            return (c["theme"] == theme) * 4 + (c["style"] == style) * 2 + (c["target_words"] == words)
+        case = max(DEMO_STORIES, key=score)
+        time.sleep(1.2)
+        words = case["target_words"]
+        return render_story(case["story"], words), build_story_prompt(case["theme"], case["style"], words)
+    from generate import generate_story
+    if HAS_ADAPTER:
+        with MODEL.disable_adapter():
+            _, story = generate_story(theme, style, words, MODEL, TOKENIZER, temperature=temperature)
+    else:
+        _, story = generate_story(theme, style, words, MODEL, TOKENIZER, temperature=temperature)
+    return render_story(story, words), prompt
+
+
 def build_ui():
-    """Build the Gradio Blocks interface."""
+    """Build the Gradio Blocks interface (poem tab and short-story tab)."""
     mode = "وضع العرض: نتائج مسجّلة من التقييم" if DEMO else "Llama 3 8B · QLoRA r=16"
     with gr.Blocks(title="مولّد الشعر العربي") as demo:
         gr.HTML(f"""<div id='hero'><h1>مولّد الشعر العربي</h1>
-            <p>Arabic poem generation with Llama 3 and LoRA · choose a theme, a meter and a length</p>
+            <p>Arabic poem and short-story generation with Llama 3 and LoRA · choose a theme, a form and a length</p>
             <span class='tag'>{mode}</span></div>""")
-        with gr.Row(elem_id="controls"):
-            theme = gr.Dropdown(THEMES, value="الطبيعة", label="الموضوع · Theme", allow_custom_value=True)
-            meter = gr.Dropdown(APP_METERS, value="الطويل", label="البحر · Meter", allow_custom_value=True)
-            verses = gr.Radio([str(v) for v in VERSE_COUNTS], value="4", label="عدد الأبيات · Verses")
-            with gr.Column(min_width=180):
-                temperature = gr.Slider(0.1, 1.5, value=config.TEMPERATURE, step=0.1, label="Temperature")
-                compare = gr.Checkbox(value=True, label="قارن مع النموذج الأساسي")
-        btn = gr.Button("✦ ولّد القصيدة ✦", variant="primary", size="lg")
-        with gr.Row(equal_height=True):
-            out_ft = gr.HTML(render("", "النموذج المدرَّب · Llama 3 + LoRA", 4))
-            out_base = gr.HTML(render("", "النموذج الأساسي · Llama 3 8B Instruct", 4))
-        with gr.Accordion("التعليمة المرسلة إلى النموذج · Prompt sent to the model", open=False):
-            prompt_box = gr.Textbox(show_label=False, lines=5, rtl=True)
+        with gr.Tab("قصيدة · Poem"):
+            with gr.Row(elem_id="controls"):
+                theme = gr.Dropdown(THEMES, value="الطبيعة", label="الموضوع · Theme", allow_custom_value=True)
+                meter = gr.Dropdown(APP_METERS, value="الطويل", label="البحر · Meter", allow_custom_value=True)
+                verses = gr.Radio([str(v) for v in VERSE_COUNTS], value="4", label="عدد الأبيات · Verses")
+                with gr.Column(min_width=180):
+                    temperature = gr.Slider(0.1, 1.5, value=config.TEMPERATURE, step=0.1, label="Temperature")
+                    compare = gr.Checkbox(value=True, label="قارن مع النموذج الأساسي")
+            btn = gr.Button("✦ ولّد القصيدة ✦", variant="primary", size="lg")
+            with gr.Row(equal_height=True):
+                out_ft = gr.HTML(render("", "النموذج المدرَّب · Llama 3 + LoRA", 4))
+                out_base = gr.HTML(render("", "النموذج الأساسي · Llama 3 8B Instruct", 4))
+            with gr.Accordion("التعليمة المرسلة إلى النموذج · Prompt sent to the model", open=False):
+                prompt_box = gr.Textbox(show_label=False, lines=5, rtl=True)
+            btn.click(generate, [theme, meter, verses, temperature, compare], [out_ft, out_base, prompt_box])
+        with gr.Tab("قصة قصيرة · Short story"):
+            with gr.Row(elem_id="controls"):
+                s_theme = gr.Dropdown(THEMES, value="الوطن", label="الموضوع · Theme", allow_custom_value=True)
+                s_style = gr.Radio(STORY_STYLES, value="حديث", label="الأسلوب · Style")
+                s_len = gr.Radio(list(STORY_LENGTHS), value="متوسطة", label="الطول · Length (150 / 300 / 500 words)")
+                s_temp = gr.Slider(0.1, 1.5, value=config.TEMPERATURE, step=0.1, label="Temperature")
+            s_btn = gr.Button("✦ اكتب القصة ✦", variant="primary", size="lg")
+            s_out = gr.HTML(render_story("", 300))
+            with gr.Accordion("التعليمة المرسلة إلى النموذج · Prompt sent to the model", open=False):
+                s_prompt = gr.Textbox(show_label=False, lines=6, rtl=True)
+            s_btn.click(generate_story_cb, [s_theme, s_style, s_len, s_temp], [s_out, s_prompt])
         gr.HTML("<div id='note'>البحر يُمرَّر إلى النموذج كطلب فقط ولا يُضمن الالتزام به · "
-                "generated text is machine-made and must not be attributed to a real poet</div>")
-        btn.click(generate, [theme, meter, verses, temperature, compare], [out_ft, out_base, prompt_box])
+                "generated text is machine-made and must not be attributed to a real author</div>")
     return demo
 
 

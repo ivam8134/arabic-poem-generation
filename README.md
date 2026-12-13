@@ -14,6 +14,10 @@ We compare two baselines with a fine-tuned model:
 
 The Gradio app serves the base and the fine-tuned model side by side.
 
+**Story mode.** The brief allows Arabic poems *or* short stories. Poems are the main task; the project also
+writes short Arabic stories (theme, classical or modern style, about 150 / 300 / 500 words) with the base
+model, from a second prompt template, in a second tab of the app and in `notebooks/05_story_generation.ipynb`.
+
 ## Results in one table
 
 | Metric (same 20 test prompts) | B2 retrieval | B1 base model | Fine-tuned (LoRA) |
@@ -45,7 +49,8 @@ Training: 245 train / 48 validation examples, 1 epoch (31 steps), final train lo
 │   ├── 01_data.ipynb          # Ashaar → cleaning → themes → train/validation dataset
 │   ├── 02_baseline.ipynb      # 20 fixed test prompts with the base model
 │   ├── 03_training.ipynb      # QLoRA fine-tuning, saves lora_adapter/
-│   └── 04_generate_eval_app.ipynb  # fine-tuned generation, evaluation, blind sheet, Gradio
+│   ├── 04_generate_eval_app.ipynb  # fine-tuned generation, evaluation, blind sheet, Gradio
+│   └── 05_story_generation.ipynb   # 10 short stories, automatic checks, blind story sheet
 └── src/                       # the same pipeline as plain Python scripts
     ├── config.py              # paths, model id, seed, generation settings
     ├── prompts.py             # system prompt + prompt template (shared everywhere)
@@ -53,8 +58,9 @@ Training: 245 train / 48 validation examples, 1 epoch (31 steps), final train lo
     ├── generate.py            # = notebook 02, also for the fine-tuned model
     ├── train_lora.py          # = notebook 03
     ├── baseline_retrieval.py  # second baseline B2 (CPU only, no model)
+    ├── stories.py             # story test cases and automatic checks (length, title, paragraphs)
     ├── evaluate.py            # = evaluation part of notebook 04
-    └── app.py                 # Gradio interface (base vs. fine-tuned side by side)
+    └── app.py                 # Gradio interface: poem tab (base vs. fine-tuned) and story tab
 ```
 
 ## Installation
@@ -87,14 +93,17 @@ python baseline_retrieval.py --corpus APCD_plus_porse_all.csv --metrics   # 4b. 
 python evaluate.py adherence              # 5a. automatic verse-count check (B1, B2, fine-tuned)
 python evaluate.py make-sheet            # 5b. blind sheet (odd ids, seed 7) + hidden key
 python evaluate.py score                  # 5c. after the raters fill the sheet
+python generate.py --run-story-tests      # 5d. story mode: 10 short stories -> results/stories_base.csv
+python stories.py --csv ../outputs/results/stories_base.csv   #     automatic story checks
 python app.py --share                     # 6. Gradio app on a GPU (public link)
 python app.py --demo                      #    or: no GPU, replays the recorded outputs
 ```
 
-Single poem from the command line:
+Single poem or story from the command line:
 
 ```bash
 python generate.py --theme "الحكمة" --meter "الطويل" --verses 4 --finetuned
+python generate.py --story --theme "الوطن" --style "حديث" --words 300
 ```
 
 To use our trained adapter without retraining, download the `lora_adapter/` folder (see
