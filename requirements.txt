@@ -1,0 +1,10 @@
+# Python 3.10+ ; a CUDA GPU with >= 15 GB (e.g. Colab T4) is needed for generation/training
+torch>=2.1
+transformers>=4.44
+accelerate>=0.33
+bitsandbytes>=0.43
+peft>=0.12
+datasets>=2.20
+pandas>=2.0
+numpy>=1.24
+gradio>=4.40
