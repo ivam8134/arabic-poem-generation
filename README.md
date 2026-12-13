@@ -40,6 +40,7 @@ Training: 245 train / 48 validation examples, 1 epoch (31 steps), final train lo
 ├── README.md
 ├── requirements.txt
 ├── results/retrieval_baseline_poems.csv   # B2 output for the 20 test prompts
+├── demo/sample_outputs.json   # recorded outputs for app.py --demo (no GPU)
 ├── notebooks/                 # the notebooks we actually ran on Google Colab (T4 GPU)
 │   ├── 01_data.ipynb          # Ashaar → cleaning → themes → train/validation dataset
 │   ├── 02_baseline.ipynb      # 20 fixed test prompts with the base model
@@ -53,8 +54,7 @@ Training: 245 train / 48 validation examples, 1 epoch (31 steps), final train lo
     ├── train_lora.py          # = notebook 03
     ├── baseline_retrieval.py  # second baseline B2 (CPU only, no model)
     ├── evaluate.py            # = evaluation part of notebook 04
-    ├── app.py                 # Gradio interface (base vs. fine-tuned side by side)
-    └── demo/sample_outputs.json   # recorded outputs for app.py --demo (no GPU)
+    └── app.py                 # Gradio interface (base vs. fine-tuned side by side)
 ```
 
 ## Installation

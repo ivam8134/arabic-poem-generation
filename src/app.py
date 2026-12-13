@@ -9,7 +9,7 @@ Two ways to run it:
     python src/app.py            # live: loads the 4-bit model on a GPU
     python src/app.py --share    # live, with a public gradio.live link (Colab)
     python src/app.py --demo     # no GPU: replays outputs recorded during the
-                                 # evaluation run (src/demo/sample_outputs.json)
+                                 # evaluation run (demo/sample_outputs.json)
 
 In live mode the base weights are loaded once; the base output is produced with
 the adapter switched off (`disable_adapter()`), so one T4 GPU is enough.
@@ -27,7 +27,7 @@ import config
 from prompts import APP_METERS, THEMES, VERSE_COUNTS, build_prompt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SAMPLES = os.path.join(HERE, "demo", "sample_outputs.json")
+SAMPLES = os.path.join(HERE, "..", "demo", "sample_outputs.json")
 
 MODEL, TOKENIZER = None, None
 HAS_ADAPTER = False
