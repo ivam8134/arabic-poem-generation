@@ -13,7 +13,8 @@ SYSTEM_PROMPT = """
 
 # Themes, meters and lengths offered in the test set and in the Gradio app.
 THEMES = ["الغزل والحب", "المدح", "الرثاء", "الدين", "الوطن", "الحكمة", "الطبيعة"]
-METERS = ["الطويل", "الكامل", "البسيط", "الوافر"]
+METERS = ["الطويل", "الكامل", "البسيط", "الوافر"]          # used by the 20 test cases
+APP_METERS = METERS + ["الخفيف", "الرجز", "الرمل", "المتقارب"]  # offered in the Gradio app
 VERSE_COUNTS = [4, 8, 12]
 
 
