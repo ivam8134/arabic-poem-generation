@@ -2,7 +2,8 @@
 evaluation part of notebooks/04_generate_eval_app.ipynb).
 
 Sub-commands:
-    adherence  automatic check: a poem respects the requested length when its
+    adherence  automatic check (base, fine-tuned and, if present, the
+               retrieval baseline of baseline_retrieval.py): a poem respects the requested length when its
                number of non-empty lines equals the requested verses (one verse
                per line) or twice that number (one hemistich per line)
     make-sheet blind human-evaluation sheet: the 10 odd test ids (1, 3, ..., 19)
@@ -26,6 +27,7 @@ import config
 
 BASELINE_CSV = os.path.join(config.BASELINE_DIR, "baseline_poems.csv")
 FINETUNED_CSV = os.path.join(config.RESULTS_DIR, "finetuned_poems.csv")
+RETRIEVAL_CSV = os.path.join(config.RESULTS_DIR, "retrieval_baseline_poems.csv")
 SHEET_CSV = os.path.join(config.RESULTS_DIR, "evaluation_sheet.csv")
 KEY_CSV = os.path.join(config.RESULTS_DIR, "evaluation_key.csv")
 
@@ -38,9 +40,10 @@ def verse_count_ok(df):
 
 
 def cmd_adherence(_args):
-    """Print the automatic summary table for both models."""
+    """Print the automatic summary table for every system whose CSV exists."""
     rows = []
-    for name, path in [("base (before training)", BASELINE_CSV), ("fine-tuned", FINETUNED_CSV)]:
+    for name, path in [("retrieval baseline (B2)", RETRIEVAL_CSV),
+                       ("base (before training)", BASELINE_CSV), ("fine-tuned", FINETUNED_CSV)]:
         if not os.path.exists(path):
             print(f"{name}: {path} not found")
             continue

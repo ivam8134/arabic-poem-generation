@@ -106,6 +106,7 @@ def load_demo():
 def demo_lookup(theme, meter, verses):
     """Return the recorded case that best matches the request (theme, meter, verses)."""
     def score(c):
+        """Rank a stored case: same theme first, then same meter, then same length."""
         return (c["theme"] == theme) * 4 + (c["meter"] == meter) * 2 + (c["verses"] == verses)
     return max(DEMO_CASES, key=score)
 

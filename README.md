@@ -5,21 +5,31 @@
 **Supervisor:** Prof. A. Moussaoui
 
 A system that writes Arabic poems from a requested **theme**, **meter (بحر)** and **number of verses (4, 8 or 12)**.
-We compare the prompted base model `unsloth/llama-3-8b-Instruct-bnb-4bit` with the same model after
-QLoRA fine-tuning on poems from the Ashaar dataset, and serve both in a Gradio app.
+We compare two baselines with a fine-tuned model:
+
+- **B1, prompted base model:** `unsloth/llama-3-8b-Instruct-bnb-4bit` with the same prompt, no training;
+- **B2, corpus retrieval:** no language model; real verses of the requested meter and theme, with one
+  rhyme letter, taken from the APCD2 corpus (`src/baseline_retrieval.py`);
+- **Fine-tuned:** the same Llama 3 model after QLoRA fine-tuning on poems from the Ashaar dataset.
+
+The Gradio app serves the base and the fine-tuned model side by side.
 
 ## Results in one table
 
-| Metric (same 20 test prompts) | Baseline | Fine-tuned (LoRA) |
-|---|---|---|
-| Requested verse count respected* | 45% (9/20) | **80% (16/20)** |
-| Quality, 1–5 (blind, 10 poems) | **1.8** | 1.1 |
-| Theme relevance, 1–5 | **3.1** | 2.2 |
-| Grammar, 1–5 | **1.9** | 1.2 |
-| Rhyme success | 0% | 10% |
-| Meter success | 0% | 0% |
+| Metric (same 20 test prompts) | B2 retrieval | B1 base model | Fine-tuned (LoRA) |
+|---|---|---|---|
+| Requested verse count respected* | 100% (20/20) | 45% (9/20) | 80% (16/20) |
+| Mean number of lines | 7.8 | 15.6 | 7.6 |
+| Quality, 1–5 (blind, 10 poems) | not rated | **1.8** | 1.1 |
+| Theme relevance, 1–5 | not rated | **3.1** | 2.2 |
+| Grammar, 1–5 | not rated | **1.9** | 1.2 |
+| Rhyme success | 100%† | 0% | 10% |
+| Meter success | 100%† | 0% | 0% |
+| Writes new text | no | yes | yes |
 
 \* A poem counts as correct when its number of non-empty lines equals the requested verses or twice that (one hemistich per line), as in notebook 04.
+† By construction (corpus meter labels, automatic rhyme-letter check), not from the human raters. B2 is a
+reference for the form only: its verses come from different poems, so the text is not a coherent poem.
 
 Training: 245 train / 48 validation examples, 1 epoch (31 steps), final train loss 3.8162, validation loss 3.7700.
 
@@ -29,6 +39,7 @@ Training: 245 train / 48 validation examples, 1 epoch (31 steps), final train lo
 03_CODE/
 ├── README.md
 ├── requirements.txt
+├── results/retrieval_baseline_poems.csv   # B2 output for the 20 test prompts
 ├── notebooks/                 # the notebooks we actually ran on Google Colab (T4 GPU)
 │   ├── 01_data.ipynb          # Ashaar → cleaning → themes → train/validation dataset
 │   ├── 02_baseline.ipynb      # 20 fixed test prompts with the base model
@@ -40,6 +51,7 @@ Training: 245 train / 48 validation examples, 1 epoch (31 steps), final train lo
     ├── data_prep.py           # = notebook 01
     ├── generate.py            # = notebook 02, also for the fine-tuned model
     ├── train_lora.py          # = notebook 03
+    ├── baseline_retrieval.py  # second baseline B2 (CPU only, no model)
     ├── evaluate.py            # = evaluation part of notebook 04
     ├── app.py                 # Gradio interface (base vs. fine-tuned side by side)
     └── demo/sample_outputs.json   # recorded outputs for app.py --demo (no GPU)
@@ -71,7 +83,8 @@ python data_prep.py                       # 1. build data/final_poems.csv and th
 python generate.py --run-tests            # 2. baseline poems for the 20 test cases
 python train_lora.py                      # 3. QLoRA fine-tuning (~3 min on a T4) -> lora_adapter/
 python generate.py --run-tests --finetuned   # 4. fine-tuned poems for the same 20 cases
-python evaluate.py adherence              # 5a. automatic verse-count check
+python baseline_retrieval.py --corpus APCD_plus_porse_all.csv --metrics   # 4b. second baseline (CPU, ~1 min)
+python evaluate.py adherence              # 5a. automatic verse-count check (B1, B2, fine-tuned)
 python evaluate.py make-sheet            # 5b. blind sheet (odd ids, seed 7) + hidden key
 python evaluate.py score                  # 5c. after the raters fill the sheet
 python app.py --share                     # 6. Gradio app on a GPU (public link)
@@ -108,5 +121,7 @@ See `requirements.txt`: PyTorch, Transformers, PEFT, bitsandbytes, Accelerate, D
 
 ## Dataset
 
-Ashaar (`arbml/Ashaar_dataset` on Hugging Face). No data files are stored in this repository; the
-scripts download them. See `05_DATASETS/dataset_links.md`.
+Ashaar (`arbml/Ashaar_dataset` on Hugging Face) for training and testing, and APCD2
+(`APCD_plus_porse_all.zip` from github.com/Gheith-Abandah/classify-arabic-poetry) for the retrieval
+baseline. Only the small B2 result file is stored here; the scripts download or read the data.
+See `05_DATASETS/dataset_links.md`.
