@@ -18,6 +18,19 @@ The Gradio app serves the base and the fine-tuned model side by side.
 writes short Arabic stories (theme, classical or modern style, about 150 / 300 / 500 words) with the base
 model, from a second prompt template, in a second tab of the app and in `notebooks/05_story_generation.ipynb`.
 
+| Story checks (10 fixed cases, notebook 05 run on a Colab T4) | Base model | Poem-trained LoRA |
+|---|---|---|
+| Length within ±35% of the requested words | 50% | 10% |
+| Mean words (requested 150 / 300 / 500) | 157.7 | 149.4 |
+| Mean ratio to the requested length | 0.59 | 0.58 |
+| Title on the first line | 100% | 60% |
+| Mean number of paragraphs | 5.5 | 9.7 |
+| Stories containing Latin letters | 60% | 0% |
+
+Stories were not rated by humans. Both models write shorter than asked; the base model sometimes slips
+English or other foreign-script words into Arabic sentences, and the poem-trained adapter breaks the text into
+many short lines. Raw numbers: `results/stories_summary.csv`; two stories are in `demo/sample_stories.json`.
+
 ## Results in one table
 
 | Metric (same 20 test prompts) | B2 retrieval | B1 base model | Fine-tuned (LoRA) |
@@ -44,7 +57,9 @@ Training: 245 train / 48 validation examples, 1 epoch (31 steps), final train lo
 ├── README.md
 ├── requirements.txt
 ├── results/retrieval_baseline_poems.csv   # B2 output for the 20 test prompts
-├── demo/sample_outputs.json   # recorded outputs for app.py --demo (no GPU)
+├── results/stories_summary.csv         # automatic story checks (notebook 05)
+├── demo/sample_outputs.json   # recorded poems for app.py --demo (no GPU)
+├── demo/sample_stories.json   # recorded stories for the story tab in --demo
 ├── notebooks/                 # the notebooks we actually ran on Google Colab (T4 GPU)
 │   ├── 01_data.ipynb          # Ashaar → cleaning → themes → train/validation dataset
 │   ├── 02_baseline.ipynb      # 20 fixed test prompts with the base model
