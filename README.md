@@ -1,7 +1,7 @@
 # Arabic Poem Generation with Llama 3 and LoRA (Project 9)
 
 **Module:** Generative AI, Ferhat Abbas University Sétif 1, 2026–2027
-**Group 2:** Laib Nour el Houda, Sadki Asma, Ahmia Ikram
+**Group 2:** Ahmia Ikram, Laib Nour el Houda, Sadki Asma
 **Supervisor:** Prof. A. Moussaoui
 
 A system that writes Arabic poems from a requested **theme**, **meter (بحر)** and **number of verses (4, 8 or 12)**.
